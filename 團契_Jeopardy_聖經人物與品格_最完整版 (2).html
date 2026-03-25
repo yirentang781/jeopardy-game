@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>團契 Jeopardy：聖經人物與品格</title>
+<style>
+:root{--bg:#0b1020;--panel:#102a6b;--panel2:#163a8c;--gold:#f6c344;--text:#f7f8fa;--muted:#c8d5f0;--green:#1b8f5a;--red:#c0392b;--purple:#6c3baa}
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,"Noto Sans TC",sans-serif;background:var(--bg);color:var(--text)}
+header{padding:18px 16px 10px;text-align:center}
+h1{margin:0;font-size:clamp(28px,4vw,44px);color:var(--gold)}
+.sub{color:var(--muted);margin-top:8px}
+.wrap{max-width:1400px;margin:0 auto;padding:0 16px 24px}
+.topbar{display:grid;grid-template-columns:1fr auto;gap:14px;align-items:start}
+.controls{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+button{border:none;border-radius:10px;padding:10px 14px;font-size:15px;cursor:pointer}
+.btn{background:var(--gold);color:#111;font-weight:700}
+.btn-secondary{background:#26314f;color:var(--text)}
+.btn-red{background:var(--red);color:#fff}
+.teams{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:10px 0 16px}
+.team{background:#121a33;border:1px solid #31406e;border-radius:14px;padding:12px}
+.team h3{margin:0 0 8px;font-size:18px;color:var(--gold);text-align:center}
+.score{font-size:36px;font-weight:800;text-align:center;margin:10px 0 12px}
+.scoreBtns{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.scoreBtns button{font-weight:700}
+.board{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.cell,.cat{border-radius:12px;text-align:center}
+.cat{background:var(--panel2);padding:14px 8px;min-height:84px;display:flex;align-items:center;justify-content:center;border:2px solid var(--gold);font-size:22px;font-weight:800}
+.cell{background:var(--panel);border:2px solid var(--gold);padding:18px 8px;font-size:40px;font-weight:900;color:var(--gold);min-height:98px;display:flex;align-items:center;justify-content:center;cursor:pointer;user-select:none}
+.cell.used{background:#38405c;color:#8f96a6;border-color:#717a8c;cursor:not-allowed}
+.specials{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px}
+.special{border-radius:12px;padding:16px;text-align:center;font-weight:800;cursor:pointer}
+.daily{background:var(--purple)}
+.final{background:var(--green)}
+.modalWrap{position:fixed;inset:0;background:rgba(2,4,11,.78);display:none;align-items:center;justify-content:center;padding:16px}
+.modal{width:min(1000px,100%);background:#131f3f;border:2px solid var(--gold);border-radius:18px;padding:20px 22px;box-shadow:0 12px 40px rgba(0,0,0,.4)}
+.tag{display:inline-block;padding:6px 10px;border-radius:999px;background:#24325f;color:var(--gold);font-weight:800;margin-bottom:10px}
+.q{font-size:clamp(28px,4vw,44px);line-height:1.35;text-align:center;margin:16px 0 18px}
+.answer{background:#124236;border:2px solid #79e2b2;border-radius:16px;padding:22px;font-size:clamp(26px,3.6vw,40px);font-weight:800;text-align:center;display:none}
+.modalBtns{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:18px}
+.small{color:var(--muted);text-align:center;margin-top:8px}
+.wagerBox{display:none;justify-content:center;gap:8px;margin-top:10px}
+.wagerBox input{width:140px;font-size:18px;padding:10px;border-radius:10px;border:1px solid #7080b0;background:#f4f6fb}
+.note{font-size:13px;color:#9fb1e0;text-align:center;margin-top:8px}
+@media (max-width:900px){.teams{grid-template-columns:repeat(2,1fr)}.board{grid-template-columns:repeat(5,1fr)}.cell{font-size:28px;min-height:78px}.cat{font-size:16px;min-height:70px}.topbar{grid-template-columns:1fr}.controls{justify-content:flex-start}}
+@media (max-width:700px){.board{gap:6px}.cell{font-size:22px;min-height:60px;padding:8px}.cat{font-size:13px;min-height:60px;padding:6px}.specials{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><h1>團契 Jeopardy</h1><div class="sub">聖經人物與品格｜5 分類 × 5 題｜團隊版</div></header>
+<div class="wrap">
+  <div class="topbar">
+    <div class="note">玩法：選題 → 顯示答案 → 主持人按分數。答案建議用「誰是…／什麼是…」作答。</div>
+    <div class="controls">
+      <button class="btn-secondary" id="renameBtn">修改隊名</button>
+      <button class="btn-secondary" id="resetScoresBtn">分數歸零</button>
+      <button class="btn-red" id="resetBoardBtn">重置題板</button>
+    </div>
+  </div>
+  <section class="teams" id="teams"></section>
+  <section class="board" id="board"></section>
+  <section class="specials">
+    <div class="special daily" id="dailyBtn">⭐ Daily Double</div>
+    <div class="special final" id="finalBtn">🏁 Final Jeopardy</div>
+  </section>
+</div>
+<div class="modalWrap" id="modalWrap">
+  <div class="modal">
+    <div class="tag" id="tag"></div>
+    <div class="q" id="question"></div>
+    <div class="wagerBox" id="wagerBox">
+      <input id="wagerInput" type="number" min="0" step="100" placeholder="輸入下注分數" />
+      <button class="btn-secondary" id="saveWagerBtn">保存下注</button>
+    </div>
+    <div class="answer" id="answer"></div>
+    <div class="small" id="helper"></div>
+    <div class="modalBtns">
+      <button class="btn" id="showAnswerBtn">顯示答案</button>
+      <button class="btn-secondary" id="closeBtn">關閉</button>
+    </div>
+  </div>
+</div>
+<script>
+const categories = [
+  { name:'掃羅・大衛・約拿單', short:'掃羅大衛', qs:[['以色列第一位王，後來因不順服神被廢。','誰是掃羅？'],['他是合神心意的人，也曾打敗歌利亞。','誰是大衛？'],['他是掃羅的兒子，卻與大衛成為好友。','誰是約拿單？'],['掃羅因嫉妒誰而想殺他？','誰是大衛？'],['約拿單為了保護大衛，選擇放棄什麼？','什麼是王位／繼承權？']]},
+  { name:'約瑟的一生', short:'約瑟', qs:[['他被哥哥賣到哪個國家？','什麼是埃及？'],['他在監獄中幫人解夢。','誰是約瑟？'],['約瑟被誣告後被下在哪裡？','什麼是監獄？'],['約瑟成為埃及的什麼職位？','什麼是宰相／治理者？'],['約瑟面對苦難仍然相信神，展現哪個品格？','什麼是忠心（faithfulness）？']]},
+  { name:'但以理與朋友', short:'但以理', qs:[['但以理拒絕吃王的食物，選擇吃什麼？','什麼是蔬菜和水？'],['三個朋友被丟進哪裡卻沒有受傷？','什麼是火窯？'],['但以理因為禱告被丟進哪裡？','什麼是獅子坑？'],['為什麼其他術士做不到，而但以理卻能解開王的夢？','什麼是神賜他智慧？'],['三個朋友拒絕拜偶像，展現哪種品格？','什麼是忠心／信心？']]},
+  { name:'聖靈的品格', short:'品格', qs:[['恆久忍耐又有恩慈，這是什麼？','什麼是愛？'],['神在基督耶穌裡給我們的旨意是常常什麼（不住禱告、凡事謝恩）？','什麼是喜樂？'],['大衛面對掃羅追殺展現哪一種品格？','什麼是和平／忍耐？'],['約瑟與兄弟相認展現哪個品格？','什麼是愛？'],['約拿單幫助大衛而不是嫉妒他，展現什麼？','什麼是愛／無私？']]},
+  { name:'路加福音 & 使徒行傳', short:'路加+使徒', qs:[['寫路加福音和使徒行傳的人是誰？','誰是路加？'],['耶穌來是為了尋找並拯救誰？','什麼是失喪的人？'],['使徒行傳主要記錄誰的工作？','什麼是使徒／初代教會？'],['五旬節的時候有什麼降下？','什麼是聖靈？'],['神不偏待人，只要怎樣的人都蒙悅納（徒10:35）？','什麼是敬畏神、行義的人？']]}
+];
+const dailyDouble = { tag:'⭐ Daily Double', q:'但以理即使面對死亡威脅，仍然每天做這件事。', a:'什麼是禱告？' };
+const finalJeopardy = { tag:'🏁 Final Jeopardy', q:'從掃羅、大衛、約瑟、但以理的生命中，共同看到一個核心：即使環境改變，仍然＿＿＿＿。', a:'什麼是忠心／信靠神／順服神？' };
+const amounts = [100,200,300,400,500];
+let teams = JSON.parse(localStorage.getItem('jeopardyTeams')||'null') || [
+  {name:'第一隊',score:0},{name:'第二隊',score:0},{name:'第三隊',score:0},{name:'第四隊',score:0}
+];
+let used = JSON.parse(localStorage.getItem('jeopardyUsed')||'{}');
+let current = null;
+
+const teamsEl = document.getElementById('teams');
+const boardEl = document.getElementById('board');
+const modalWrap = document.getElementById('modalWrap');
+const tagEl = document.getElementById('tag');
+const qEl = document.getElementById('question');
+const aEl = document.getElementById('answer');
+const helperEl = document.getElementById('helper');
+const wagerBox = document.getElementById('wagerBox');
+const wagerInput = document.getElementById('wagerInput');
+
+function save(){
+  localStorage.setItem('jeopardyTeams', JSON.stringify(teams));
+  localStorage.setItem('jeopardyUsed', JSON.stringify(used));
+}
+
+function renderTeams(){
+  teamsEl.innerHTML = '';
+  teams.forEach(function(t, i){
+    const d = document.createElement('div');
+    d.className = 'team';
+    d.innerHTML = '<h3>' + t.name + '</h3>' +
+      '<div class="score">' + t.score + '</div>' +
+      '<div class="scoreBtns">' +
+      '<button class="btn" data-team="' + i + '" data-delta="100">+100</button>' +
+      '<button class="btn" data-team="' + i + '" data-delta="200">+200</button>' +
+      '<button class="btn-secondary" data-team="' + i + '" data-delta="-100">-100</button>' +
+      '<button class="btn-secondary" data-team="' + i + '" data-delta="-200">-200</button>' +
+      '</div>';
+    teamsEl.appendChild(d);
+  });
+  document.querySelectorAll('[data-team]').forEach(function(btn){
+    btn.onclick = function(){
+      const i = Number(btn.dataset.team);
+      teams[i].score += Number(btn.dataset.delta);
+      renderTeams();
+      save();
+    };
+  });
+}
+
+function renderBoard(){
+  boardEl.innerHTML = '';
+  categories.forEach(function(cat){
+    const h = document.createElement('div');
+    h.className = 'cat';
+    h.textContent = cat.short;
+    boardEl.appendChild(h);
+  });
+  for(let r=0;r<5;r++){
+    categories.forEach(function(cat, ci){
+      const key = ci + '-' + r;
+      const c = document.createElement('div');
+      c.className = 'cell' + (used[key] ? ' used' : '');
+      c.textContent = amounts[r];
+      if(!used[key]) c.onclick = function(){ openQuestion(ci, r); };
+      boardEl.appendChild(c);
+    });
+  }
+}
+
+function openModal(tag, q, a, opts){
+  opts = opts || {};
+  current = {tag:tag, q:q, a:a, key:opts.key || null, wager:opts.wager || false};
+  tagEl.textContent = tag;
+  qEl.textContent = q;
+  aEl.textContent = a;
+  aEl.style.display = 'none';
+  helperEl.textContent = opts.helper || '';
+  wagerBox.style.display = opts.wager ? 'flex' : 'none';
+  wagerInput.value = opts.savedWager || '';
+  modalWrap.style.display = 'flex';
+}
+
+function openQuestion(ci, ri){
+  const qa = categories[ci].qs[ri];
+  openModal(categories[ci].name + '｜' + amounts[ri], qa[0], qa[1], { key: ci + '-' + ri });
+}
+
+document.getElementById('showAnswerBtn').onclick = function(){
+  aEl.style.display = 'block';
+  if(current && current.key){
+    used[current.key] = true;
+    renderBoard();
+    save();
+  }
+};
+
+document.getElementById('closeBtn').onclick = function(){ modalWrap.style.display = 'none'; };
+modalWrap.addEventListener('click', function(e){ if(e.target === modalWrap) modalWrap.style.display = 'none'; });
+
+document.getElementById('dailyBtn').onclick = function(){
+  openModal(dailyDouble.tag, dailyDouble.q, dailyDouble.a, {
+    helper: '可先口頭下注，再顯示答案。',
+    wager: true,
+    savedWager: localStorage.getItem('dailyWager') || ''
+  });
+};
+
+document.getElementById('finalBtn').onclick = function(){
+  openModal(finalJeopardy.tag, finalJeopardy.q, finalJeopardy.a, {
+    helper: '請各隊先下注，再寫下答案。',
+    wager: true,
+    savedWager: localStorage.getItem('finalWager') || ''
+  });
+};
+
+document.getElementById('saveWagerBtn').onclick = function(){
+  if(!current) return;
+  const val = wagerInput.value || '';
+  if(current.tag.indexOf('Daily') >= 0) localStorage.setItem('dailyWager', val);
+  else localStorage.setItem('finalWager', val);
+  helperEl.textContent = val ? '已保存下注：' + val : '已清除下注';
+};
+
+document.getElementById('renameBtn').onclick = function(){
+  teams = teams.map(function(t, i){
+    const name = prompt('修改第 ' + (i+1) + ' 隊隊名', t.name);
+    return {name: name || t.name, score: t.score};
+  });
+  renderTeams();
+  save();
+};
+
+document.getElementById('resetScoresBtn').onclick = function(){
+  teams = teams.map(function(t){ return {name: t.name, score: 0}; });
+  renderTeams();
+  save();
+};
+
+document.getElementById('resetBoardBtn').onclick = function(){
+  if(confirm('要重置所有題目與特殊題下注嗎？')){
+    used = {};
+    localStorage.removeItem('dailyWager');
+    localStorage.removeItem('finalWager');
+    renderBoard();
+    save();
+  }
+};
+
+window.addEventListener('keydown', function(e){
+  if(e.key === 'Escape') modalWrap.style.display = 'none';
+  if(e.key === ' ' && modalWrap.style.display === 'flex'){
+    e.preventDefault();
+    document.getElementById('showAnswerBtn').click();
+  }
+});
+
+renderTeams();
+renderBoard();
+</script>
+</body>
+</html>
